@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOVA — Architectural Studio & Interactive Showroom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #e9e3d5;
+      --white: #fcfaf6;
+      --ink: #161513;
+      --muted: #656056;
+      --border: #d5cdbe;
+      --accent: #9a6b3e;
+    }
+
+    [data-theme="noir"] {
+      --bg: #111110;
+      --surface: #1b1a18;
+      --white: #22211e;
+      --ink: #f3efe6;
+      --muted: #989286;
+      --border: #2e2c28;
+      --accent: #c99663;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s ease;
+      user-select: none;
+    }
+
+    /* Subtle Film Grain Overlay */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 200;
+      opacity: 0.032;
+      background-image: radial-gradient(var(--ink) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    /* Custom Magnetic Cursor Follower */
+    .cursor-dot {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 300;
+      transform: translate(-50%, -50%);
+      transition: width 0.25s ease, height 0.25s ease, background-color 0.25s ease, opacity 0.2s ease;
+      opacity: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.58rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .cursor-dot.active {
+      opacity: 0.85;
+    }
+
+    .cursor-dot.hovering {
+      width: 68px;
+      height: 68px;
+      background: rgba(154, 107, 62, 0.14);
+      border-color: var(--accent);
+    }
+
+    h1, h2, h3, .brand-logo {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 500;
+    }
+
+    .app-shell {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 70px 1fr 42px;
+    }
+
+    /* Topbar */
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .brand-logo {
+      background: none;
+      border: none;
+      font-size: 1.85rem;
+      letter-spacing: 0.18em;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .main-nav {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-pill {
+      background: transparent;
+      border: none;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-pill:hover {
+      color: var(--ink);
+    }
+
+    .nav-pill.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      color: var(--ink);
+      transition: all 0.25s;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--ink);
+    }
+
+    .bag-btn {
+      background: var(--ink);
+      border: 1px solid var(--ink);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--bg);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .bag-btn:hover {
+      opacity: 0.88;
+      transform: translateY(-1px);
+    }
+
+    /* Viewport & Smooth Stage Transitions */
+    .viewport {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      padding: 28px 36px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.985) translateY(10px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .view.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+
+    /* VIEW 1: SPLIT SHOWROOM */
+    .split-screen {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .split-left h1 {
+      font-size: clamp(2.6rem, 4.4vw, 4.1rem);
+      line-height: 1.03;
+      margin-bottom: 16px;
+    }
+
+    .split-left p {
+      color: var(--muted);
+      max-width: 450px;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+      line-height: 1.65;
+    }
+
+    .home-actions {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .btn-solid {
+      background: var(--ink);
+      color: var(--bg);
+      border: 1px solid var(--ink);
+      padding: 12px 24px;
+      font-size: 0.84rem;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .btn-solid.sm {
+      padding: 9px 18px;
+    }
+
+    .btn-solid:hover {
+      opacity: 0.86;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 12px 20px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--ink);
+    }
+
+    .mini-thumbs {
+      display: flex;
+      gap: 12px;
+    }
+
+    .thumb-btn {
+      width: 66px;
+      height: 66px;
+      border: 1px solid var(--border);
+      padding: 3px;
+      background: var(--surface);
+      cursor: pointer;
+      opacity: 0.6;
+      transition: all 0.25s ease;
+    }
+
+    .thumb-btn.active,
+    .thumb-btn:hover {
+      border-color: var(--ink);
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .split-right {
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .showcase-frame {
+      width: 100%;
+      height: 100%;
+      max-height: 550px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .showcase-img-wrap {
+      position: relative;
+      flex-grow: 1;
+      min-height: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .showcase-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+
+    .showcase-img-wrap:hover img {
+      transform: scale(1.04);
+    }
+
+    .edition-tag {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 5px 12px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+    }
+
+    .showcase-bar {
+      padding-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .showcase-bar strong {
+      display: block;
+      font-size: 1.05rem;
+    }
+
+    .showcase-bar span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* VIEW 2: ZERO-SCROLL CATALOG WITH LIVE SPEC INSPECTOR */
+    .catalog-layout {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 28px;
+    }
+
+    .catalog-sidebar {
+      border-right: 1px solid var(--border);
+      padding-right: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .catalog-sidebar h2 {
+      font-size: 2.3rem;
+      margin-bottom: 14px;
+    }
+
+    .vertical-filters {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .v-filter {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 9px 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .v-filter.active,
+    .v-filter:hover {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .selected-preview {
+      margin-top: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px;
+    }
+
+    .selected-preview h3 {
+      font-size: 1.45rem;
+      line-height: 1.15;
+      margin-bottom: 6px;
+    }
+
+    .selected-preview p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .spec-meta {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 16px;
+      height: 100%;
+    }
+
+    .compact-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .compact-card:hover,
+    .compact-card.selected {
+      border-color: var(--ink);
+      transform: translateY(-2px);
+    }
+
+    .compact-img-wrap {
+      width: 100%;
+      height: 132px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      position: relative;
+    }
+
+    .compact-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.45s ease;
+    }
+
+    .compact-card:hover .compact-img-wrap img {
+      transform: scale(1.06);
+    }
+
+    .compact-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+
+    .compact-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .compact-btn {
+      padding: 6px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .compact-btn:hover {
+      border-color: var(--ink);
+    }
+
+    .compact-btn.primary {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    /* VIEW 3: INTERACTIVE MATERIAL & DIMENSIONS STUDIO */
+    .material-tabs {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 20px;
+      max-width: 440px;
+    }
+
+    .mat-tab {
+      text-align: left;
+      padding: 12px 16px;
+      background: transparent;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      transition: all 0.2s;
+    }
+
+    .mat-tab.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .mat-detail-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px;
+      max-width: 440px;
+    }
+
+    .mat-detail-box h3 {
+      font-size: 1.55rem;
+      margin-bottom: 6px;
+    }
+
+    .mat-detail-box p {
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+    }
+
+    .mat-stats {
+      display: flex;
+      gap: 20px;
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    /* VIEW 4: PRIVATE CLIENT / BESPOKE INQUIRY (NO SCROLL) */
+    .bespoke-wrap {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: center;
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    .bespoke-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 32px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .bespoke-form input,
+    .bespoke-form select,
+    .bespoke-form textarea {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+
+    .bespoke-form input:focus,
+    .bespoke-form select:focus,
+    .bespoke-form textarea:focus {
+      outline: none;
+      border-color: var(--ink);
+    }
+
+    /* Bottom Bar */
+    .bottombar {
+      border-top: 1px solid var(--border);
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .kbd {
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.7rem;
+    }
+
+    /* Quick-View Overlay Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 14, 13, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 150;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      max-width: 820px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      position: relative;
+      animation: popScale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes popScale {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .modal-card img {
+      width: 100%;
+      height: 410px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .modal-body {
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .modal-body h2 {
+      font-size: 2rem;
+      margin-bottom: 4px;
+    }
+
+    .modal-price {
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .modal-desc {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .finish-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .finish-pill {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .finish-pill.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    /* Cart Drawer */
+    .cart-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 14, 13, 0.5);
+      display: none;
+      z-index: 90;
+    }
+
+    .cart-backdrop.open { display: block; }
+
+    .cart-drawer {
+      position: fixed;
+      top: 0;
+      right: -410px;
+      width: 100%;
+      max-width: 390px;
+      height: 100vh;
+      background: var(--white);
+      border-left: 1px solid var(--border);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      transition: right 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cart-drawer.open { right: 0; }
+
+    .cart-head {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .cart-items {
+      flex-grow: 1;
+      padding: 20px 24px;
+      overflow-y: auto;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      text-align: center;
+      margin-top: 48px;
+      font-size: 0.9rem;
+    }
+
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .remove-item {
+      background: none;
+      border: none;
+      text-decoration: underline;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.76rem;
+    }
+
+    .cart-foot {
+      padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .subtotal-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .full-width { width: 100%; }
+
+    @media (max-width: 900px) {
+      html, body { overflow: auto; height: auto; }
+      .app-shell { display: block; height: auto; }
+      .viewport { position: static; height: auto; }
+      .view { position: static; opacity: 1; pointer-events: auto; transform: none; display: none; }
+      .view.active { display: block; }
+      .split-screen, .catalog-layout, .bespoke-wrap, .modal-card { grid-template-columns: 1fr; }
+      .catalog-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+      .cursor-dot { display: none; }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="grain"></div>
+  <div id="cursorDot" class="cursor-dot">View</div>
+
+  <div class="app-shell">
+    <!-- Top Fixed Navigation -->
+    <header class="topbar">
+      <button class="brand-logo nav-switch" data-view="home">KOVA</button>
+
+      <nav class="main-nav">
+        <button class="nav-pill active" data-view="home">01. Showroom</button>
+        <button class="nav-pill" data-view="catalog">02. Collection</button>
+        <button class="nav-pill" data-view="studio">03. Materials</button>
+        <button class="nav-pill" data-view="bespoke">04. Trade & Bespoke</button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="themeBtn" class="mode-btn" title="Switch Gallery Lighting">Noir Mode</button>
+        <button id="openCartBtn" class="bag-btn">
+          Bag (<span id="cartCount">0</span>)
+        </button>
+      </div>
+    </header>
+
+    <!-- Zero-Scroll Interactive Stage -->
+    <main class="viewport">
+      <!-- VIEW 1: SHOWROOM -->
+      <section class="view active" id="view-home">
+        <div class="split-screen">
+          <div class="split-left">
+            <span class="eyebrow">Edition 04 — Architectural Objects</span>
+            <h1>Tactile forms for modern workspaces.</h1>
+            <p>
+              Limited-batch solid brass lighting, honed Italian travertine trays,
+              and precision CNC-milled desk instruments designed to age gracefully.
+            </p>
+
+            <div class="home-actions">
+              <button class="btn-solid nav-switch" data-view="catalog">
+                Explore Collection →
+              </button>
+              <button class="btn-outline" id="cycleFeaturedBtn">
+                Next Piece ↻
+              </button>
+            </div>
+
+            <div class="mini-thumbs" id="homeThumbs"></div>
+          </div>
+
+          <div class="split-right">
+            <div class="showcase-frame">
+              <div class="showcase-img-wrap" id="heroInspectTrigger" data-cursor="Inspect">
+                <span class="edition-tag" id="heroEditionTag">No. 01 / 150</span>
+                <img id="heroShowcaseImg" src="" alt="Featured Object" />
+              </div>
+              <div class="showcase-bar">
+                <div>
+                  <strong id="heroShowcaseTitle">Solis Brass Lamp</strong>
+                  <span id="heroShowcaseMat">Solid Brass & Warm LED</span>
+                </div>
+                <button id="heroQuickAdd" class="btn-solid sm">Add — $240</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: COLLECTION -->
+      <section class="view" id="view-catalog">
+        <div class="catalog-layout">
+          <div class="catalog-sidebar">
+            <span class="eyebrow">Curated Archive</span>
+            <h2>Collection</h2>
+            <div class="vertical-filters">
+              <button class="v-filter active" data-filter="all">All Objects (6)</button>
+              <button class="v-filter" data-filter="lighting">Lighting</button>
+              <button class="v-filter" data-filter="desk">Desk Instruments</button>
+              <button class="v-filter" data-filter="living">Living Vessels</button>
+            </div>
+
+            <div class="selected-preview">
+              <span class="eyebrow">Live Specification</span>
+              <h3 id="specName">Solis Brass Lamp</h3>
+              <p id="specDesc">Precision-turned solid brass table lamp with a warm 2700K dimmable glow.</p>
+              <div class="spec-meta" id="specMeta">28cm H × 16cm W • Solid Brass</div>
+              <button id="specInspectBtn" class="btn-outline full-width" style="padding: 8px; font-size: 0.78rem;">
+                Open Quick View
+              </button>
+            </div>
+          </div>
+
+          <div class="catalog-grid" id="catalogGrid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MATERIALS & CRAFT -->
+      <section class="view" id="view-studio">
+        <div class="split-screen">
+          <div class="split-left">
+            <span class="eyebrow">Material Library</span>
+            <h1>Honest metals & raw stone.</h1>
+            <p>Select a raw material below to inspect its origin, machining process, and natural patina behavior.</p>
+
+            <div class="material-tabs">
+              <button class="mat-tab active" data-mat="brass">
+                <span>01. Unlacquered Brass</span>
+                <span>→</span>
+              </button>
+              <button class="mat-tab" data-mat="stone">
+                <span>02. Roman Travertine</span>
+                <span>→</span>
+              </button>
+              <button class="mat-tab" data-mat="aluminum">
+                <span>03. Anodized Aluminum</span>
+                <span>→</span>
+              </button>
+            </div>
+
+            <div class="mat-detail-box" id="matDetailBox">
+              <h3>Unlacquered Solid Brass</h3>
+              <p>Turned from solid C36000 brass bar stock and left raw without synthetic coatings so it develops a warm patina over years of touch.</p>
+              <div class="mat-stats">
+                <span>Origin: Architectural Foundry</span>
+                <span>Finish: Hand-Brushed Satin</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-right">
+            <div class="showcase-frame">
+              <div class="showcase-img-wrap">
+                <span class="edition-tag">Material Study</span>
+                <img
+                  id="matImg"
+                  src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=80"
+                  alt="Material Craft"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: TRADE & BESPOKE INQUIRY -->
+      <section class="view" id="view-bespoke">
+        <div class="bespoke-wrap">
+          <div>
+            <span class="eyebrow">Architects & Interior Studios</span>
+            <h1 style="font-size: 3.3rem; line-height: 1.06; margin-bottom: 16px;">
+              Custom commissions & trade pricing.
+            </h1>
+            <p style="color: var(--muted); margin-bottom: 20px; font-size: 0.95rem;">
+              We partner with interior architects, boutique hotels, and design-led offices across North America and Europe for custom dimensions and finishes.
+            </p>
+            <div style="font-size: 0.84rem; color: var(--accent); font-weight: 600;">
+              • 20% Trade Discount &nbsp;&nbsp; • Custom Engraving &nbsp;&nbsp; • 4-Week Lead Time
+            </div>
+          </div>
+
+          <form id="bespokeForm" class="bespoke-form">
+            <h3 style="font-size: 1.6rem;">Request Trade Dossier</h3>
+            <input type="text" placeholder="Your Name / Studio Name" required />
+            <input type="email" placeholder="Studio Email Address" required />
+            <select>
+              <option>Project Type: Residential Interior</option>
+              <option>Project Type: Boutique Hospitality</option>
+              <option>Project Type: Executive Workspace</option>
+            </select>
+            <textarea rows="3" placeholder="Tell us about your project timeline or custom finish needs..."></textarea>
+            <button type="submit" class="btn-solid full-width" id="bespokeSubmit">Send Trade Inquiry →</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Keyboard & Studio Status Bar -->
+    <footer class="bottombar">
+      <span>KOVA ARCHITECTURAL STUDIO — INTERACTIVE EDITION</span>
+      <span>Navigate with <span class="kbd">←</span> <span class="kbd">→</span> arrow keys • Click any object to inspect</span>
+    </footer>
+  </div>
+
+  <!-- Product Quick-View Modal -->
+  <div id="productModal" class="modal-backdrop">
+    <div class="modal-card">
+      <button id="closeModalBtn" class="modal-close">✕</button>
+      <img id="modalImg" src="" alt="" />
+      <div class="modal-body">
+        <span id="modalCat" class="eyebrow">Lighting</span>
+        <h2 id="modalTitle">Solis Brass Lamp</h2>
+        <div id="modalPrice" class="modal-price">$240</div>
+        <p id="modalDesc" class="modal-desc"></p>
+
+        <span class="eyebrow" style="margin-bottom: 6px;">Select Finish</span>
+        <div class="finish-row" id="finishRow">
+          <button type="button" class="finish-pill active" data-finish="Brushed Brass">Brushed Brass</button>
+          <button type="button" class="finish-pill" data-finish="Raw Travertine">Raw Travertine</button>
+          <button type="button" class="finish-pill" data-finish="Obsidian Matte">Obsidian Matte</button>
+        </div>
+
+        <button id="modalAddBtn" class="btn-solid full-width">Add to Bag</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Out Shopping Bag Drawer -->
+  <div id="cartBackdrop" class="cart-backdrop"></div>
+  <aside id="cartDrawer" class="cart-drawer">
+    <div class="cart-head">
+      <h3>Your Bag</h3>
+      <button id="closeCartBtn" class="close-btn">Close ✕</button>
+    </div>
+    <div id="cartItems" class="cart-items">
+      <p class="empty-msg">Your bag is currently empty.</p>
+    </div>
+    <div class="cart-foot">
+      <div class="subtotal-row">
+        <span>Subtotal</span>
+        <strong id="cartSubtotal">$0</strong>
+      </div>
+      <button id="checkoutBtn" class="btn-solid full-width">Complete Demo Order</button>
+    </div>
+  </aside>
+
+  <script>
+    const products = [
+      {
+        id: "1",
+        edition: "No. 01 / 150",
+        name: "Solis Brass Lamp",
+        category: "lighting",
+        material: "Solid Brass & Warm LED",
+        price: 240,
+        image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=80",
+        desc: "Precision-turned solid brass table lamp with a warm 2700K dimmable glow and weighted felt base.",
+        specs: "28cm H × 16cm W • Solid Brass"
+      },
+      {
+        id: "2",
+        edition: "No. 02 / 200",
+        name: "Monolith Travertine Tray",
+        category: "desk",
+        material: "Honed Italian Limestone",
+        price: 95,
+        image: "https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=900&q=80",
+        desc: "Carved from a single block of unfilled Roman travertine to organize keys, pens, and watches.",
+        specs: "24cm × 14cm • Weight: 1.4 kg"
+      },
+      {
+        id: "3",
+        edition: "No. 03 / 100",
+        name: "Vesper Ceramic Vessel",
+        category: "living",
+        material: "Matte Terracotta Stoneware",
+        price: 130,
+        image: "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=80",
+        desc: "Wheel-thrown sculptural vessel with an unglazed mineral exterior and waterproof interior.",
+        specs: "22cm H × 13cm D • Hand-thrown"
+      },
+      {
+        id: "4",
+        edition: "No. 04 / 300",
+        name: "Axis Desk Organizer",
+        category: "desk",
+        material: "CNC Machined Aluminum",
+        price: 78,
+        image: "https://images.unsplash.com/photo-1593062096033-9a26b09da705?auto=format&fit=crop&w=900&q=80",
+        desc: "Milled from aerospace-grade aluminum with bead-blasted satin finish and silicone feet.",
+        specs: "20cm × 9cm • Anodized"
+      },
+      {
+        id: "5",
+        edition: "No. 05 / 120",
+        name: "Luma Frosted Glass Orb",
+        category: "lighting",
+        material: "Hand-Blown Opaline Glass",
+        price: 185,
+        image: "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?auto=format&fit=crop&w=900&q=80",
+        desc: "Mouth-blown triple-layer opaline sphere resting on a chamfered stone plinth.",
+        specs: "20cm Diameter • G9 Warm LED"
+      },
+      {
+        id: "6",
+        edition: "No. 06 / 180",
+        name: "Forma Cast Bronze Bowl",
+        category: "living",
+        material: "Raw Cast Bronze",
+        price: 115,
+        image: "https://images.unsplash.com/photo-1615529182904-14819c35db37?auto=format&fit=crop&w=900&q=80",
+        desc: "Sand-cast solid bronze centerpiece that naturally deepens in tone over years of touch.",
+        specs: "18cm Diameter • Weight: 1.1 kg"
+      }
+    ];
+
+    // Custom Magnetic Cursor
+    const cursorDot = document.getElementById("cursorDot");
+    document.addEventListener("mousemove", (e) => {
+      cursorDot.classList.add("active");
+      cursorDot.style.left = `${e.clientX}px`;
+      cursorDot.style.top = `${e.clientY}px`;
+      const interactive = e.target.closest("button, .showcase-img-wrap, .compact-card");
+      cursorDot.classList.toggle("hovering", Boolean(interactive));
+      const label = e.target.closest("[data-cursor]");
+      cursorDot.textContent = label ? label.dataset.cursor : "";
+    });
+
+    // Gallery Lighting Toggle (Warm Daylight / Architectural Noir)
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.addEventListener("click", () => {
+      const isNoir = document.body.getAttribute("data-theme") === "noir";
+      document.body.setAttribute("data-theme", isNoir ? "light" : "noir");
+      themeBtn.textContent = isNoir ? "Noir Mode" : "Daylight Mode";
+    });
+
+    // 1. View Switcher (Zero Scroll Navigation)
+    const views = ["home", "catalog", "studio", "bespoke"];
+    let currentViewIndex = 0;
+
+    function switchView(viewName) {
+      currentViewIndex = views.indexOf(viewName);
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.querySelectorAll(".nav-pill").forEach((p) => p.classList.remove("active"));
+
+      document.getElementById(`view-${viewName}`).classList.add("active");
+      const activePill = document.querySelector(`.nav-pill[data-view="${viewName}"]`);
+      if (activePill) activePill.classList.add("active");
+    }
+
+    document.querySelectorAll(".nav-pill, .nav-switch").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (e.key === "ArrowRight") {
+        switchView(views[(currentViewIndex + 1) % views.length]);
+      } else if (e.key === "ArrowLeft") {
+        switchView(views[(currentViewIndex - 1 + views.length) % views.length]);
+      } else if (e.key === "Escape") {
+        productModal.classList.remove("open");
+        toggleCart(false);
+      }
+    });
+
+    // 2. Home Interactive Showroom Switcher
+    let featuredIndex = 0;
+    const homeThumbs = document.getElementById("homeThumbs");
+
+    function updateHeroShowcase(index) {
+      featuredIndex = index;
+      const item = products[index];
+      const imgEl = document.getElementById("heroShowcaseImg");
+      imgEl.style.opacity = "0.35";
+      setTimeout(() => {
+        imgEl.src = item.image;
+        imgEl.style.opacity = "1";
+      }, 140);
+
+      document.getElementById("heroEditionTag").textContent = item.edition;
+      document.getElementById("heroShowcaseTitle").textContent = item.name;
+      document.getElementById("heroShowcaseMat").textContent = item.material;
+      document.getElementById("heroQuickAdd").textContent = `Add — $${item.price}`;
+
+      document.querySelectorAll(".thumb-btn").forEach((btn, i) => {
+        btn.classList.toggle("active", i === index);
+      });
+    }
+
+    homeThumbs.innerHTML = products
+      .slice(0, 4)
+      .map(
+        (p, idx) => `
+        <button class="thumb-btn ${idx === 0 ? "active" : ""}" data-idx="${idx}">
+          <img src="${p.image}" alt="${p.name}" />
+        </button>
+      `
+      )
+      .join("");
+
+    homeThumbs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".thumb-btn");
+      if (btn) updateHeroShowcase(Number(btn.dataset.idx));
+    });
+
+    document.getElementById("cycleFeaturedBtn").addEventListener("click", () => {
+      updateHeroShowcase((featuredIndex + 1) % 4);
+    });
+
+    document.getElementById("heroInspectTrigger").addEventListener("click", () => {
+      openQuickView(products[featuredIndex].id);
+    });
+
+    document.getElementById("heroQuickAdd").addEventListener("click", () => {
+      addToCart(products[featuredIndex].id, "Standard Finish");
+    });
+
+    updateHeroShowcase(0);
+
+    // 3. Zero-Scroll Catalog Grid & Live Spec Inspector
+    const catalogGrid = document.getElementById("catalogGrid");
+    let inspectedProductId = "1";
+
+    function renderCatalog(filter = "all") {
+      const list = filter === "all" ? products : products.filter((p) => p.category === filter);
+      catalogGrid.innerHTML = list
+        .map(
+          (p) => `
+          <div class="compact-card" data-id="${p.id}">
+            <div class="compact-img-wrap" data-cursor="Inspect">
+              <img src="${p.image}" alt="${p.name}" />
+            </div>
+            <div class="compact-row">
+              <strong>${p.name}</strong>
+              <span>$${p.price}</span>
+            </div>
+            <div class="compact-actions">
+              <button class="compact-btn inspect-card-btn" data-id="${p.id}">Inspect</button>
+              <button class="compact-btn primary add-card-btn" data-id="${p.id}">+ Bag</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    renderCatalog();
+
+    catalogGrid.addEventListener("mouseover", (e) => {
+      const card = e.target.closest(".compact-card");
+      if (!card) return;
+      const p = products.find((item) => item.id === card.dataset.id);
+      if (p) {
+        inspectedProductId = p.id;
+        document.getElementById("specName").textContent = p.name;
+        document.getElementById("specDesc").textContent = p.desc;
+        document.getElementById("specMeta").textContent = p.specs;
+      }
+    });
+
+    catalogGrid.addEventListener("click", (e) => {
+      const addBtn = e.target.closest(".add-card-btn");
+      if (addBtn) {
+        addToCart(addBtn.dataset.id, "Standard Finish");
+        return;
+      }
+      const card = e.target.closest(".compact-card");
+      if (card) openQuickView(card.dataset.id);
+    });
+
+    document.getElementById("specInspectBtn").addEventListener("click", () => {
+      openQuickView(inspectedProductId);
+    });
+
+    document.querySelectorAll(".v-filter").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".v-filter").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderCatalog(btn.dataset.filter);
+      });
+    });
+
+    // 4. Studio Material Switcher
+    const materialsData = {
+      brass: {
+        title: "Unlacquered Solid Brass",
+        text: "Turned from solid C36000 brass bar stock and left raw without synthetic coatings so it develops a warm patina over years of touch.",
+        stats: "<span>Origin: Architectural Foundry</span><span>Finish: Hand-Brushed Satin</span>",
+        img: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=80"
+      },
+      stone: {
+        title: "Honed Roman Travertine",
+        text: "Quarried in Tivoli, Italy and hand-honed to preserve the natural organic pores and warm mineral veining unique to every slab.",
+        stats: "<span>Origin: Tivoli Quarry, Italy</span><span>Finish: Unfilled Open-Pore</span>",
+        img: "https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=900&q=80"
+      },
+      aluminum: {
+        title: "Bead-Blasted Anodized Aluminum",
+        text: "Precision CNC-milled from architectural-grade billet aluminum and matte anodized for lifelong scratch resistance.",
+        stats: "<span>Tolerance: ±0.02mm CNC</span><span>Finish: Glass-Bead Matte</span>",
+        img: "https://images.unsplash.com/photo-1593062096033-9a26b09da705?auto=format&fit=crop&w=900&q=80"
+      }
+    };
+
+    document.querySelectorAll(".mat-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".mat-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const data = materialsData[tab.dataset.mat];
+        document.getElementById("matDetailBox").innerHTML = `
+          <h3>${data.title}</h3>
+          <p>${data.text}</p>
+          <div class="mat-stats">${data.stats}</div>
+        `;
+        document.getElementById("matImg").src = data.img;
+      });
+    });
+
+    // 5. Quick-View Modal
+    const productModal = document.getElementById("productModal");
+    let activeModalId = "1";
+    let selectedFinish = "Brushed Brass";
+
+    function openQuickView(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      activeModalId = id;
+      document.getElementById("modalImg").src = p.image;
+      document.getElementById("modalCat").textContent = p.category;
+      document.getElementById("modalTitle").textContent = p.name;
+      document.getElementById("modalPrice").textContent = `$${p.price}`;
+      document.getElementById("modalDesc").textContent = p.desc;
+      productModal.classList.add("open");
+    }
+
+    document.querySelectorAll(".finish-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".finish-pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        selectedFinish = pill.dataset.finish;
+      });
+    });
+
+    document.getElementById("modalAddBtn").addEventListener("click", () => {
+      addToCart(activeModalId, selectedFinish);
+      productModal.classList.remove("open");
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      productModal.classList.remove("open");
+    });
+
+    productModal.addEventListener("click", (e) => {
+      if (e.target === productModal) productModal.classList.remove("open");
+    });
+
+    // 6. Bespoke Form Confirmation
+    document.getElementById("bespokeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("bespokeSubmit");
+      btn.textContent = "✓ Dossier Sent — We'll Reply Within 24h";
+      e.target.reset();
+      setTimeout(() => {
+        btn.textContent = "Send Trade Inquiry →";
+      }, 3500);
+    });
+
+    // 7. Shopping Bag Drawer
+    const cartDrawer = document.getElementById("cartDrawer");
+    const cartBackdrop = document.getElementById("cartBackdrop");
+    let cart = [];
+
+    function toggleCart(open) {
+      cartDrawer.classList.toggle("open", open);
+      cartBackdrop.classList.toggle("open", open);
+    }
+
+    document.getElementById("openCartBtn").addEventListener("click", () => toggleCart(true));
+    document.getElementById("closeCartBtn").addEventListener("click", () => toggleCart(false));
+    cartBackdrop.addEventListener("click", () => toggleCart(false));
+
+    function addToCart(id, finish) {
+      const product = products.find((p) => p.id === id);
+      const key = `${id}-${finish}`;
+      const existing = cart.find((i) => i.key === key);
+      if (existing) existing.qty += 1;
+      else cart.push({ key, name: product.name, finish, price: product.price, qty: 1 });
+      renderCart();
+      toggleCart(true);
+    }
+
+    function renderCart() {
+      document.getElementById("cartCount").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById("cartSubtotal").textContent = `$${cart.reduce((s, i) => s + i.price * i.qty, 0)}`;
+
+      const box = document.getElementById("cartItems");
+      if (!cart.length) {
+        box.innerHTML = `<p class="empty-msg">Your bag is currently empty.</p>`;
+        return;
+      }
+
+      box.innerHTML = cart
+        .map(
+          (i) => `
+          <div class="cart-row">
+            <div>
+              <strong>${i.name}</strong><br>
+              <small style="color: var(--muted);">${i.finish} • Qty: ${i.qty} × $${i.price}</small>
+            </div>
+            <button class="remove-item" data-key="${i.key}">Remove</button>
+          </div>
+        `
+        )
+        .join("");
+
+      box.querySelectorAll(".remove-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          cart = cart.filter((i) => i.key !== btn.dataset.key);
+          renderCart();
+        });
+      });
+    }
+
+    document.getElementById("checkoutBtn").addEventListener("click", () => {
+      if (!cart.length) return;
+      cart = [];
+      renderCart();
+      document.getElementById("cartItems").innerHTML = `<p class="empty-msg">Thank you — your demo order is confirmed!</p>`;
+    });
+  </script>
+</body>
+</html>
